@@ -1,65 +1,82 @@
-# codeG01 — Card Deck RPG (Godot 4 Web Prototype)
+# codeG01 — Dragon Warrior II : Betrayal 🐉
 
-▶️ **Play in browser:** https://banyapon.github.io/codeG01/
+▶️ **Play:** https://banyapon.github.io/codeG01/ — boots straight into the game (Godot 4.3 Web / WebGL 2, fullscreen, landscape).
 
-![screenshot](docs/screenshot.png)
+![title](docs/01_title.jpg)
+
+> codeG01 was first a card-deck RPG prototype. That version is preserved at tag [`card-rpg-v1`](https://github.com/banyapon/codeG01/tree/card-rpg-v1).
+> This is the same game as [codeG02](https://github.com/banyapon/codeG02) (BONE WYRM) re-skinned with new, cleaner art and cutscenes.
 
 ## 🇹🇭 ภาษาไทย
 
-**codeG01** คือเกมต้นแบบ (prototype) แนว **RPG การ์ดเด็ค ต่อสู้แบบผลัดตา** (คล้าย Slay the Spire ฉบับย่อ) สร้างด้วย **Godot 4.3 (GDScript)** และ export เป็นเว็บ
+**Dragon Warrior II : Betrayal** เกมยิงแนว Side-Scrolling (shmup) โทน Gothic ภาพกราฟิกเรียบ เส้นน้อย อ่านง่าย สร้างด้วย **Godot 4.3**
 
-- ผู้เล่นมี HP และ Energy 3 แต้มต่อเทิร์น จั่วการ์ด 5 ใบทุกเทิร์น
-- มีกองจั่ว (Draw pile) กองทิ้ง (Discard) และกอง Exhaust (การ์ดใช้ครั้งเดียวต่อการต่อสู้)
-- การ์ด 14 แบบ: โจมตี, ป้องกัน (Block), ฮีล, บัฟ (Strength), โจมตีหลายครั้ง, โจมตีทุกตัว, จั่วการ์ด, เพิ่ม Energy
-- ศัตรูแสดง **Intent** ล่วงหน้า (จะโจมตี/ป้องกัน/บัฟ) ให้ผู้เล่นวางแผน
-- ต่อสู้ 3 ด่าน (Slime → Goblin + Bat → บอส Orc Warlord) ชนะแล้วเลือกการ์ดรางวัล 1 ใน 3 ใบ
-- หน้าจอชนะ/แพ้ พร้อมปุ่มเริ่มใหม่
+**เรื่องย่อ:** วาเร็ก แอชบอร์น อัศวินมังกรผมยาวสีน้ำตาล ถูกผู้สำเร็จราชการมัลเกรฟตราหน้าว่าเป็น **กบฏ**
+และถูกกล่าวหาว่าปลดปล่อยสิบอสุรกาย เขาจึงขี่มังกรน้ำเงิน "อัซราธ" พร้อมลูกมังกร "สลิเวอร์"
+ออกล่าบอสทั้ง 10 เพื่อกอบกู้ชื่อเสียง — และค้นพบว่าผู้อยู่เบื้องหลังที่แท้จริงคือใคร
 
-**วิธีเล่น:** คลิกการ์ดเพื่อใช้ · คลิกศัตรูเพื่อเลือกเป้าหมาย (กรอบสีทอง) · กด END TURN เพื่อจบเทิร์น
-
-**สำหรับการสอน:** เนื้อหาเกมทั้งหมด (การ์ด/ศัตรู/ด่าน) อยู่ในไฟล์เดียว `scripts/game_data.gd` แบบ data-driven — เพิ่มการ์ดใหม่ได้โดยไม่ต้องแก้ logic ส่วน `scripts/main.gd` แบ่งเป็นหมวด (Run flow / Player turn / Enemy turn / UI) พร้อมคอมเมนต์
+- 10 ด่าน · บอส 10 ตัว ท่าโจมตีไม่ซ้ำ (เกลียว, เลเซอร์กวาด, ฝูงติดตาม, กำแพงกระสุนมีช่อง, เรียกลูกน้อง, พุ่งชน, กระสุนแตก, ฝนเลือด …) และเปลี่ยนเฟสเมื่อเลือดลด
+- กระสุน 5 แบบ (ปลดล็อกตามด่าน, อัปเกรดได้ 3 ระดับด้วยลูกแก้ว P)
+- พลังพิเศษ 4 อย่าง มีคูลดาวน์: โล่ Aegis · หยุดเวลา Rift · คำรามมังกรล้างจอ Roar · คลั่งเลือด Rage
+- ลูกมังกรผู้ช่วยบินวนรอบตัวและยิงช่วย
+- แอนิเมชัน 8 เฟรม (มังกร+ผู้ขี่, ลูกมังกร, ศัตรู, ระเบิดเลือด) + อนุภาคเลือดเมื่อศัตรูตาย
+- คัตซีนภาพกราฟิกเรียบ สีเป็นก้อน เส้นน้อย ภาษาอังกฤษ + ไทย
+- เซฟด่านอัตโนมัติ (Continue / Level Select / คะแนนสูงสุด) — บนเว็บเก็บใน IndexedDB ของเบราว์เซอร์
+- รองรับ เมาส์ · คีย์บอร์ด · ทัชสกรีน, เต็มจอ, บังคับแนวนอน (มีหน้าบอกให้หมุนจอ)
 
 ## 🇬🇧 English
 
-**codeG01** is a turn-based **RPG card-deck battle** prototype (Slay-the-Spire-lite) made with **Godot 4.3 / GDScript**, exported to the web. No external art — UI is built from Control nodes and simple shapes.
+Varek Ashborne — a long-haired dragon knight — was **branded a traitor** by Regent Malgrave and blamed for the Ten Abominations.
+Riding the armoured blue dragon **Azhrath** with the hatchling **Sliver**, he hunts all ten to restore his name.
 
-- HP, 3 energy per turn, draw 5 cards per turn, draw / discard / exhaust piles
-- 14 data-driven cards (attack, block, heal, strength buff, multi-hit, AoE, draw, energy)
-- Enemies telegraph their next **intent**
-- 3 battles with card reward (pick 1 of 3) between battles, win / lose screens with restart
+![gameplay](docs/05_gameplay_l1.jpg)
+![boss](docs/07_boss_final.jpg)
+![cutscene](docs/03_cutscene_reveal.jpg)
 
-**Controls:** left-click a card to play it · click an enemy to target it · END TURN button.
+### Controls
 
-## Project structure
+| | Keyboard | Mouse | Touch |
+|---|---|---|---|
+| Move | WASD / Arrows | ship follows cursor | drag anywhere (relative) |
+| Fire | auto | auto | auto |
+| Switch weapon | Q / E / Tab | right-click / wheel | weapon button (bottom-left) |
+| Powers | Z X C V (or 1-4) | click power buttons | power buttons (bottom-right) |
+| Pause | Esc / P | II button | II button |
+| Fullscreen | F | Fullscreen button | first tap |
 
-| Path | Purpose |
+### Weapons (5) & powers (4)
+Bone Shards (spread) · Frost Lance (piercing) · Hellfire (short-range stream) · Soul Wisps (homing) · Thunder Chain (chain lightning).
+Powers: **Aegis** shield (eats bullets) · **Time Rift** (enemies at 35% speed) · **Dragon Roar** (clears bullets, damages all) · **Blood Rage** (×2 fire rate, ×1.6 damage).
+
+### Project layout
+
+| Path | |
 |---|---|
-| `scripts/game_data.gd` | All content: cards, starter deck, reward pool, enemies, encounters |
-| `scripts/main.gd` | Game flow, battle rules, UI (built in code) |
-| `scenes/main.tscn` | Single root scene |
-| `tests/autoplay.gd` | Headless smoke test: a bot plays the whole run |
-| `.github/workflows/deploy-web.yml` | CI: test → Web export → GitHub Pages |
+| `scripts/data.gd` | **All content**: levels, bosses + pattern lists, weapons, powers, story (EN/TH) |
+| `scripts/game.gd` | gameplay (`simulate(dt)`), boss pattern library, bullets, collisions, HUD |
+| `scripts/main.gd` | title, level select, cutscene flow, results, pause |
+| `scripts/cutscene.gd` | comic-panel cutscenes (push-in + typewriter) |
+| `scripts/save.gd` | autoload save (user:// → IndexedDB on web) |
+| `tests/autoplay.gd` | headless CI test: autopilot clears level 1, runs every boss |
+| `tools/build_assets.py` | asset pipeline: green-screen key, 8-frame sheets, blood FX, seamless layers |
+| `game/` | game textures (imported lossy to keep the web build small) |
+| `art/raw/` | original AI-generated images (clean flat style) |
+| `fonts/` | Pirata One + Sarabun with OFL licenses |
 
-## Run / Export
+### Build
 
 ```bash
-# open in editor (Godot 4.3+)
-godot -e --path .
-
-# run the headless smoke test
-godot --headless --path . --script res://tests/autoplay.gd
-
-# export for Web (needs 4.3 export templates installed)
+godot --headless --import --path .
+godot --headless --path . --script res://tests/autoplay.gd      # smoke test
 godot --headless --path . --export-release "Web" build/web/index.html
-cd build/web && python3 -m http.server 8000   # open http://localhost:8000
 ```
+Web preset: threads **off** (no COOP/COEP headers needed on GitHub Pages), canvas resize policy *adaptive*,
+stretch `canvas_items` + `expand`, head include adds fullscreen-on-tap, `screen.orientation.lock('landscape')`
+and a rotate-your-device overlay. CI (`.github/workflows/deploy-web.yml`) tests, exports and deploys to Pages on every push.
 
-The Web preset has **thread support disabled**, so it runs on GitHub Pages without
-COOP/COEP (SharedArrayBuffer) headers. Every push to `main` rebuilds and redeploys via GitHub Actions.
+## Credits & licenses
+- **Art:** AI-generated from the author's prompts, then keyed/sliced/tiled with `tools/build_assets.py`. Prototype art — review before commercial use.
+- **Fonts:** [Pirata One](https://fonts.google.com/specimen/Pirata+One) (© 2012 Rodrigo Fuenzalida, Nicolas Massi) and [Sarabun](https://fonts.google.com/specimen/Sarabun) (© 2018 The Sarabun Project Authors), both **SIL Open Font License 1.1** — `fonts/OFL-*.txt`.
+- No audio yet.
 
-## Project code naming
-
-Prototypes are numbered **codeG01, codeG02, codeG03 …** — one repository per game prototype.
-
----
-by Banyapon Poolsawas
+Save data: `user://dw2_betrayal.save` (separate from codeG02). Prototype series: **codeG01, codeG02 …** — one repo per prototype. by Banyapon Poolsawas
