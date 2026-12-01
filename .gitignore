@@ -1,0 +1,10 @@
+# Godot 4
+.godot/
+/android/
+*.translation
+export_credentials.cfg
+.import/
+# Web/desktop export output (built by CI)
+build/
+*.tmp
+.DS_Store
