@@ -7,31 +7,21 @@
 > codeG01 was first a card-deck RPG prototype. That version is preserved at tag [`card-rpg-v1`](https://github.com/banyapon/codeG01/tree/card-rpg-v1).
 > This is the same game as [codeG02](https://github.com/banyapon/codeG02) (BONE WYRM) re-skinned with new, cleaner art and cutscenes.
 
-## 🇹🇭 ภาษาไทย
+## About
 
-**Dragon Warrior II : Betrayal** เกมยิงแนว Side-Scrolling (shmup) โทน Gothic ภาพกราฟิกเรียบ เส้นน้อย อ่านง่าย สร้างด้วย **Godot 4.3**
+A Gothic side-scrolling shmup built with **Godot 4.3**: 10 levels, 10 bosses with their own phase-changing
+patterns, 8 black / white / blood-red ink cutscenes, CC0 music, and auto-save (Continue / Level Select / best scores, stored in IndexedDB on the web).
+Mouse, keyboard and touch; fullscreen, landscape.
 
-**เรื่องย่อ:** วาเร็ก แอชบอร์น อัศวินมังกรผมยาวสีน้ำตาล ถูกผู้สำเร็จราชการมัลเกรฟตราหน้าว่าเป็น **กบฏ**
-และถูกกล่าวหาว่าปลดปล่อยสิบอสุรกาย เขาจึงขี่มังกรน้ำเงิน "อัซราธ" พร้อมลูกมังกร "สลิเวอร์"
-ออกล่าบอสทั้ง 10 เพื่อกอบกู้ชื่อเสียง — และค้นพบว่าผู้อยู่เบื้องหลังที่แท้จริงคือใคร
-
-- 10 ด่าน · บอส 10 ตัว ท่าโจมตีไม่ซ้ำ (เกลียว, เลเซอร์กวาด, ฝูงติดตาม, กำแพงกระสุนมีช่อง, เรียกลูกน้อง, พุ่งชน, กระสุนแตก, ฝนเลือด …) และเปลี่ยนเฟสเมื่อเลือดลด
-- กระสุน 5 แบบ (ปลดล็อกตามด่าน, อัปเกรดได้ 3 ระดับด้วยลูกแก้ว P)
-- พลังพิเศษ 4 อย่าง มีคูลดาวน์: โล่ Aegis · หยุดเวลา Rift · คำรามมังกรล้างจอ Roar · คลั่งเลือด Rage
-- ลูกมังกรผู้ช่วยบินวนรอบตัวและยิงช่วย
-- แอนิเมชัน 8 เฟรม (มังกร+ผู้ขี่, ลูกมังกร, ศัตรู, ระเบิดเลือด) + อนุภาคเลือดเมื่อศัตรูตาย
-- คัตซีนภาพกราฟิกเรียบ สีเป็นก้อน เส้นน้อย ภาษาอังกฤษ + ไทย
-- เซฟด่านอัตโนมัติ (Continue / Level Select / คะแนนสูงสุด) — บนเว็บเก็บใน IndexedDB ของเบราว์เซอร์
-- รองรับ เมาส์ · คีย์บอร์ด · ทัชสกรีน, เต็มจอ, บังคับแนวนอน (มีหน้าบอกให้หมุนจอ)
-
-## 🇬🇧 English
+## Story
 
 Varek Ashborne — a long-haired dragon knight — was **branded a traitor** by Regent Malgrave and blamed for the Ten Abominations.
 Riding the armoured blue dragon **Azhrath** with the hatchling **Sliver**, he hunts all ten to restore his name.
 
 ![gameplay](docs/05_gameplay_l1.jpg)
 ![boss](docs/07_boss_final.jpg)
-![cutscene](docs/03_cutscene_reveal.jpg)
+![items](docs/08_gameplay_items.jpg)
+![cutscenes](docs/04_cutscenes_grid.jpg)
 
 ### Controls
 
@@ -39,29 +29,47 @@ Riding the armoured blue dragon **Azhrath** with the hatchling **Sliver**, he hu
 |---|---|---|---|
 | Move | WASD / Arrows | ship follows cursor | drag anywhere (relative) |
 | Fire | auto | auto | auto |
-| Switch weapon | Q / E / Tab | right-click / wheel | weapon button (bottom-left) |
 | Powers | Z X C V (or 1-4) | click power buttons | power buttons (bottom-right) |
 | Pause | Esc / P | II button | II button |
 | Fullscreen | F | Fullscreen button | first tap |
+| Music volume (Loud / Soft / Off) | M | Music button | Music button |
+| Pick up items | fly into them (they're pulled in when you're close) | same | same |
 
-### Weapons (5) & powers (4)
-Bone Shards (spread) · Frost Lance (piercing) · Hellfire (short-range stream) · Soul Wisps (homing) · Thunder Chain (chain lightning).
-Powers: **Aegis** shield (eats bullets) · **Time Rift** (enemies at 35% speed) · **Dragon Roar** (clears bullets, damages all) · **Blood Rage** (×2 fire rate, ×1.6 damage).
+### Items: weapons & helper (30 s each)
+You start with the **Iron Bolt** (basic twin shot). Every other weapon and the helper dragon come **only from item drops**:
+
+| Item | Effect |
+|---|---|
+| Bone Shard · Frost Fang · Hellflame · Wisp Skull · Thunder Chain | switch to that weapon for **30 s** (spread · piercing lance · short-range flame stream · homing wisps · chain lightning). Picking up the same weapon again adds a level (max Lv3) and refills the timer. |
+| Dragon egg (**Sliver**) | the hatchling flies with you and shoots for **30 s** (blinks in the last 4 s). |
+| Red cross | heal 20 HP |
+
+The bottom-left HUD shows the weapon and Sliver slots with a countdown bar and seconds; when a timer runs out you go back to the Iron Bolt / lose the helper.
+Items activate on pickup, so there's nothing extra to press, which keeps mouse and touch simple. Drops: a scheduled item ~6 s into each level and then every 10–14 s (every third one is a Sliver egg while you don't have the helper),
+a 4 % chance per kill (some of those are eggs), and one item every time a boss changes phase.
+
+**Powers (Z X C V or the icon buttons):** **Aegis** shield (eats bullets) · **Time Rift** (enemies at 35 % speed) · **Dragon Roar** (clears bullets, damages all) · **Blood Rage** (×2 fire rate, ×1.6 damage), each with a cooldown.
+
+### Music
+Separate looping CC0 tracks from OpenGameArt for title, cutscenes, levels (two alternating) and bosses, with crossfades. Browsers only allow audio after you interact, so music starts on your first click / tap / key press. Full list: [CREDITS.md](CREDITS.md) and **Title → Credits**.
 
 ### Project layout
 
 | Path | |
 |---|---|
-| `scripts/data.gd` | **All content**: levels, bosses + pattern lists, weapons, powers, story (EN/TH) |
+| `scripts/data.gd` | **All content**: levels, bosses + pattern lists, weapons, powers, story |
 | `scripts/game.gd` | gameplay (`simulate(dt)`), boss pattern library, bullets, collisions, HUD |
 | `scripts/main.gd` | title, level select, cutscene flow, results, pause |
 | `scripts/cutscene.gd` | comic-panel cutscenes (push-in + typewriter) |
+| `scripts/music.gd` | autoload BGM: crossfade, loop, volume toggle, starts on first input |
 | `scripts/save.gd` | autoload save (user:// → IndexedDB on web) |
-| `tests/autoplay.gd` | headless CI test: autopilot clears level 1, runs every boss |
+| `tests/autoplay.gd` | headless CI test: autopilot clears level 1 (must collect weapon + helper items), checks the 30 s item timers, runs every boss |
 | `tools/build_assets.py` | asset pipeline: green-screen key, 8-frame sheets, blood FX, seamless layers |
+| `tools/build_ui_assets.py` | ink-grades cutscenes (black/white/red), cuts item & power icons, draws bullet sprites |
 | `game/` | game textures (imported lossy to keep the web build small) |
-| `art/raw/` | original AI-generated images (clean flat style) |
-| `fonts/` | Pirata One + Sarabun with OFL licenses |
+| `art/raw/` | original AI-generated images |
+| `audio/` | CC0 music (Ogg Vorbis) |
+| `fonts/` | Pirata One + Crimson Text with OFL licenses |
 
 ### Build
 
@@ -75,8 +83,8 @@ stretch `canvas_items` + `expand`, head include adds fullscreen-on-tap, `screen.
 and a rotate-your-device overlay. CI (`.github/workflows/deploy-web.yml`) tests, exports and deploys to Pages on every push.
 
 ## Credits & licenses
-- **Art:** AI-generated from the author's prompts, then keyed/sliced/tiled with `tools/build_assets.py`. Prototype art — review before commercial use.
-- **Fonts:** [Pirata One](https://fonts.google.com/specimen/Pirata+One) (© 2012 Rodrigo Fuenzalida, Nicolas Massi) and [Sarabun](https://fonts.google.com/specimen/Sarabun) (© 2018 The Sarabun Project Authors), both **SIL Open Font License 1.1** — `fonts/OFL-*.txt`.
-- No audio yet.
+- **Music:** five CC0 tracks from OpenGameArt.org by qubodup, nene, Emma_MA and cynicmusic. Titles and links are in [CREDITS.md](CREDITS.md).
+- **Art:** AI-generated from the author's prompts, then keyed / sliced / ink-graded with the scripts in `tools/`. Prototype art — review before commercial use.
+- **Fonts:** [Pirata One](https://fonts.google.com/specimen/Pirata+One) (© 2012 Rodrigo Fuenzalida, Nicolas Massi) and [Crimson Text](https://fonts.google.com/specimen/Crimson+Text) (© 2010 The Crimson Text Project Authors), both **SIL Open Font License 1.1** — `fonts/OFL-*.txt`.
 
 Save data: `user://dw2_betrayal.save` (separate from codeG02). Prototype series: **codeG01, codeG02 …** — one repo per prototype. by Banyapon Poolsawas

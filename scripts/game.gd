@@ -41,7 +41,14 @@ var bolts: Array = []               # thunder chain visuals
 var boss := {}
 var spawn_t := 1.0
 var uid := 0
-var weapons_unlocked := 2
+const ITEM_TIME := 30.0
+var drops_enabled := true          # tests switch item drops off            # every weapon / helper item lasts 30 s
+var weapon_time := 0.0             # seconds left on the picked-up weapon (0 = basic Iron Bolt)
+var helper_time := 0.0             # seconds left before Sliver (helper dragon) leaves
+var item_t := 6.0                  # countdown to the next scheduled item drop
+var item_count := 0
+var stats := {"weapon_items": 0, "helper_items": 0, "heal_items": 0, "reverted": 0, "helper_shots": 0}
+var tex := {}                      # bullet / item textures
 var power_cd := [0.0, 0.0, 0.0, 0.0]
 var power_on := [0.0, 0.0, 0.0, 0.0]
 
@@ -64,12 +71,18 @@ var hud: CanvasLayer
 var hp_bar: ProgressBar
 var score_label: Label
 var level_label: Label
-var weapon_label: Label
+var weapon_name: Label
+var weapon_icon: TextureRect
+var weapon_bar: ProgressBar
+var weapon_secs: Label
+var helper_panel: Panel
+var helper_bar: ProgressBar
+var helper_secs: Label
+var mute_button: Button
 var boss_bar: ProgressBar
 var boss_name: Label
 var banner: Label
 var power_buttons: Array = []
-var weapon_button: Button
 var red_overlay: ColorRect
 var hint_label: Label
 
@@ -78,7 +91,6 @@ var hint_label: Label
 func setup(level_index: int) -> void:
 	level = level_index
 	rng.seed = 1000 + level
-	weapons_unlocked = mini(5, 2 + level)
 
 
 func _ready() -> void:
@@ -114,9 +126,20 @@ func _ready() -> void:
 	helper_sprite.sprite_frames = U.strip_frames("res://game/sprites/helper_fly8.webp", 8, 14.0)
 	helper_sprite.scale = Vector2.ONE * 0.55
 	helper_sprite.play()
+	helper_sprite.visible = false
 	world.add_child(helper_sprite)
+	for k in ["basic", "bone", "frost", "flame", "wisp", "helper", "orb"]:
+		tex["b_" + k] = load("res://game/fx/b_%s.png" % k)
+	for k in ["bone", "frost", "flame", "wisp", "thunder", "helper"]:
+		tex["i_" + k] = load("res://game/items/item_%s.png" % k)
 	_build_hud()
-	_banner("%d · %s\n%s" % [level + 1, L["name"], L["th"]], 3.0)
+	_banner("%d · %s" % [level + 1, L["name"]], 3.0)
+	_music("level_a" if level % 2 == 0 else "level_b")
+
+
+func _music(track: String) -> void:
+	var m := get_node_or_null("/root/Music")
+	if m: m.play(track)
 
 
 func _layer(parent: Node2D, path: String, speed: float, tint: Color) -> Dictionary:
@@ -159,22 +182,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			use_mouse = true
 			mouse_target = event.position
 	elif event is InputEventMouseButton and event.pressed and event.device != InputEvent.DEVICE_ID_EMULATION:
-		match event.button_index:
-			MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_WHEEL_DOWN: cycle_weapon(1)
-			MOUSE_BUTTON_WHEEL_UP: cycle_weapon(-1)
+		pass
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_Z, KEY_1: use_power(0)
 			KEY_X, KEY_2: use_power(1)
 			KEY_C, KEY_3: use_power(2)
 			KEY_V, KEY_4: use_power(3)
-			KEY_Q: cycle_weapon(-1)
-			KEY_E, KEY_TAB: cycle_weapon(1)
 			KEY_ESCAPE, KEY_P: pause_requested.emit()
 
 
 func _on_button(p: Vector2) -> bool:
-	for b in power_buttons + [weapon_button]:
+	for b in power_buttons + [mute_button]:
 		if b.get_global_rect().grow(8).has_point(p):
 			return true
 	return false
@@ -199,6 +218,7 @@ func simulate(dt: float) -> void:
 	for i in 4:
 		power_cd[i] = maxf(0.0, power_cd[i] - dt)
 		power_on[i] = maxf(0.0, power_on[i] - dt)
+	_update_items(dt)
 	match state:
 		"waves":
 			spawn_t -= dt
@@ -290,6 +310,9 @@ func _fire(wi: int, lv: int) -> void:
 	var o: Vector2 = player["pos"] + Vector2(70, -6)
 	var dmg: float = w["dmg"] * _dmg_mul() * (1.0 + 0.25 * (lv - 1))
 	match w["id"]:
+		"basic":    # Iron Bolt: twin straight bolts, the default shot
+			for k in [-1, 1]:
+				pbullets.append({"pos": o + Vector2(0, k * 7), "vel": Vector2(1150, 0), "dmg": dmg * 0.75, "type": "basic", "life": 1.3, "pierce": 0, "r": 8.0})
 		"bone":     # spread of shards
 			var n: int = 1 + lv * 2
 			for i in n:
@@ -328,22 +351,92 @@ func _fire(wi: int, lv: int) -> void:
 				bolts.append({"a": o, "b": o + Vector2(420, rng.randf_range(-60, 60)), "life": 0.06})
 
 
-func cycle_weapon(d: int) -> void:
+# ============================================================ ITEMS (30 s)
+## Weapons (5 types) and the helper dragon only come from item pickups.
+## Each pickup lasts ITEM_TIME seconds, then the ship falls back to the basic Iron Bolt
+## / Sliver flies away. Same weapon again = +1 level (max 3) and a fresh 30 s.
+func _update_items(dt: float) -> void:
 	if player.is_empty(): return
-	player["weapon"] = posmod(player["weapon"] + d, weapons_unlocked)
-	_banner(Data.WEAPONS[player["weapon"]]["name"], 0.6, Data.WEAPONS[player["weapon"]]["color"], 34)
+	if weapon_time > 0.0:
+		weapon_time -= dt
+		if weapon_time <= 0.0:
+			weapon_time = 0.0
+			player["weapon"] = 0
+			player["wlv"] = 1
+			stats["reverted"] += 1
+			_banner("Iron Bolt", 0.8, Color(0.85, 0.8, 0.75), 30)
+	if helper_time > 0.0:
+		helper_time -= dt
+		if helper_time <= 0.0:
+			helper_time = 0.0
+			_banner("Sliver returns to the dark", 1.0, Color(0.6, 0.75, 1.0), 28)
+	if state == "waves" or state == "boss":
+		item_t -= dt
+		if item_t <= 0.0:
+			item_t = rng.randf_range(10.0, 14.0)
+			_drop_item(Vector2(vs.x + 20, rng.randf_range(120.0, vs.y - 170.0)))
+
+
+func _drop_item(pos: Vector2, from_enemy := false) -> void:
+	if not drops_enabled: return
+	var kind := "W"
+	if helper_time <= 0.0 and (item_count % 3 == 1 or (from_enemy and rng.randf() < 0.3)):
+		kind = "D"
+	item_count += 1
+	var k := {"pos": pos, "kind": kind, "w": 0, "age": 0.0}
+	if kind == "W":
+		# favour a different weapon than the one already held, but allow stacking
+		var wi := rng.randi_range(1, Data.WEAPONS.size() - 1)
+		if wi == player.get("weapon", 0) and rng.randf() < 0.5:
+			wi = 1 + posmod(wi, Data.WEAPONS.size() - 1)
+		k["w"] = wi
+	pickups.append(k)
+
+
+func _take_item(k: Dictionary) -> void:
+	match k["kind"]:
+		"W":
+			var wi: int = k["w"]
+			if player["weapon"] == wi:
+				player["wlv"] = mini(3, player["wlv"] + 1)
+			else:
+				player["weapon"] = wi
+				player["wlv"] = 1
+			weapon_time = ITEM_TIME
+			stats["weapon_items"] += 1
+			var w: Dictionary = Data.WEAPONS[wi]
+			_banner("%s  Lv%d" % [w["name"], player["wlv"]], 1.0, w["color"], 40)
+		"D":
+			if helper_time <= 0.0:
+				helper["pos"] = player["pos"] + Vector2(-60, 0)
+			helper_time = ITEM_TIME
+			stats["helper_items"] += 1
+			_banner("Sliver joins the hunt", 1.0, Color(0.55, 0.75, 1.0), 40)
+		"H":
+			player["hp"] = minf(100.0, player["hp"] + 20.0)
+			stats["heal_items"] += 1
+			_banner("+20 HP", 0.8, Color(1.0, 0.35, 0.35), 34)
 
 
 func _update_helper(dt: float) -> void:
 	if player.is_empty(): return
+	var active := helper_time > 0.0 and state != "dead"
+	helper_sprite.visible = active
+	if not active:
+		helper["pos"] = player["pos"]
+		return
+	# blink during the last 4 seconds
+	helper_sprite.modulate.a = 0.35 if (helper_time < 4.0 and fmod(t, 0.3) < 0.15) else 1.0
 	helper["ang"] += dt * 2.2
-	var target: Vector2 = player["pos"] + Vector2(cos(helper["ang"]) * 70 - 40, sin(helper["ang"]) * 95)
+	var side := -1.0 if player["pos"].y > vs.y * 0.4 else 1.0   # fly above the rider, or below near the top edge
+	var target: Vector2 = player["pos"] + Vector2(-30 + cos(helper["ang"]) * 30, side * 140 + sin(helper["ang"]) * 20)
 	helper["pos"] = helper["pos"].lerp(target, minf(1.0, dt * 6.0))
 	helper_sprite.position = helper["pos"]
 	helper["fire_t"] -= dt
-	if helper["fire_t"] <= 0.0 and state != "dead":
-		helper["fire_t"] = 0.45
-		pbullets.append({"pos": helper["pos"] + Vector2(30, 0), "vel": Vector2(500, 0), "dmg": 4.0 * _dmg_mul(), "type": "wisp", "life": 2.0, "pierce": 0, "r": 7.0, "target": null})
+	if helper["fire_t"] <= 0.0:
+		helper["fire_t"] = 0.3
+		stats["helper_shots"] += 1
+		pbullets.append({"pos": helper["pos"] + Vector2(30, 0), "vel": Vector2(820, 0), "dmg": 6.0 * _dmg_mul(), "type": "helper", "life": 1.6, "pierce": 0, "r": 7.0})
 
 
 func _bot_control(dt: float) -> void:
@@ -352,10 +445,12 @@ func _bot_control(dt: float) -> void:
 	var ty: float = vs.y * 0.5
 	if not targets.is_empty():
 		ty = targets[0]["pos"].y
+	for k in pickups:       # grab items drifting in
+		if k["pos"].x > player["pos"].x - 10 and k["pos"].x < vs.x - 10:
+			ty = k["pos"].y
+			break
 	var goal := Vector2(vs.x * 0.2, ty)
 	player["pos"] += (goal - player["pos"]).limit_length(400.0 * dt)
-	if fmod(t, 7.0) < dt:
-		cycle_weapon(1)
 	for i in 4:
 		if power_cd[i] <= 0.0 and fmod(t, 5.0) < dt:
 			use_power(i)
@@ -427,6 +522,8 @@ func _spawn_enemy(kind: String, pos: Vector2, extra: Dictionary) -> void:
 func _update_enemies(dt: float) -> void:
 	var bs := 1.0 + level * 0.05     # bullet speed scales per level
 	for e in enemies:
+		if e["hp"] <= 0.0:
+			continue                      # killed this frame; sprite already queued for free
 		e["t"] += dt
 		var p: Vector2 = e["pos"]
 		match e["kind"]:
@@ -498,8 +595,8 @@ func _hit(e: Dictionary, dmg: float) -> void:
 	shake = maxf(shake, 5.0)
 	e["sprite"].queue_free()
 	var roll := rng.randf()
-	if roll < 0.08: pickups.append({"pos": e["pos"], "kind": "P"})
-	elif roll < 0.13: pickups.append({"pos": e["pos"], "kind": "H"})
+	if roll < 0.04: _drop_item(e["pos"], true)
+	elif roll < 0.075 and drops_enabled: pickups.append({"pos": e["pos"], "kind": "H", "w": 0, "age": 0.0})
 
 
 # =============================================================== BOSS
@@ -516,7 +613,8 @@ func _spawn_boss() -> void:
 		"home": Vector2(vs.x - 250 * sc - 40, vs.y * 0.5), "charge": 0.0, "scale": sc, "id": -1, "is_boss": true}
 	boss_bar.visible = true
 	boss_name.visible = true
-	boss_name.text = "%s  ·  %s" % [B["name"], B["th"]]
+	boss_name.text = B["name"]
+	_music("boss")
 
 
 func _update_boss(dt: float) -> void:
@@ -536,6 +634,7 @@ func _update_boss(dt: float) -> void:
 			if boss["hp"] / boss["max"] < th: ph += 1
 		if ph != boss["phase"]:
 			boss["phase"] = ph
+			_drop_item(boss["pos"] + Vector2(-120, 0))
 			boss["pi"] = 0
 			boss["pt"] = 0.0
 			ebullets.clear()
@@ -736,16 +835,12 @@ func _update_bullets(dt: float, edt: float) -> void:
 func _update_pickups(dt: float) -> void:
 	for k in pickups:
 		k["pos"] = k["pos"] - Vector2(90 * dt, 0)
-		if not player.is_empty() and k["pos"].distance_to(player["pos"]) < 160:
-			k["pos"] = k["pos"].move_toward(player["pos"], 420 * dt)
-		if not player.is_empty() and k["pos"].distance_to(player["pos"]) < 30:
+		if not player.is_empty() and k["pos"].distance_to(player["pos"]) < 190:
+			k["pos"] = k["pos"].move_toward(player["pos"], 520 * dt)
+		k["age"] = k.get("age", 0.0) + dt
+		if not player.is_empty() and state != "dead" and k["pos"].distance_to(player["pos"]) < 40:
 			k["taken"] = true
-			if k["kind"] == "P":
-				player["wlv"] = mini(3, player["wlv"] + 1)
-				_banner("POWER UP  Lv%d" % player["wlv"], 0.9, Color(1, 0.85, 0.3))
-			else:
-				player["hp"] = minf(100.0, player["hp"] + 20.0)
-				_banner("+20 HP", 0.8, Color(0.4, 1, 0.5))
+			_take_item(k)
 	pickups = pickups.filter(func(k): return not k.get("taken", false) and k["pos"].x > -30)
 
 
@@ -823,27 +918,24 @@ func _draw_bullets() -> void:
 			n.draw_line(a, b2, Color(0.8, 0.0, 0.05, 0.55), L["w"] * 1.6)
 			n.draw_line(a, b2, Color(1, 0.3, 0.3, 0.9), L["w"])
 			n.draw_line(a, b2, Color(1, 0.95, 0.9), L["w"] * 0.35)
+	var orb: Texture2D = tex["b_orb"]
 	for s in ebullets:
-		n.draw_circle(s["pos"], s["r"] * 1.5, Color(s["color"], 0.25))
-		n.draw_circle(s["pos"], s["r"], s["color"])
-		n.draw_circle(s["pos"], s["r"] * 0.45, Color(1, 0.95, 0.9))
+		var rr: float = s["r"] * 1.35
+		n.draw_texture_rect(orb, Rect2(s["pos"] - Vector2(rr, rr), Vector2(rr, rr) * 2.0), false, s["color"])
+		n.draw_circle(s["pos"], s["r"] * 0.38, Color(1, 0.97, 0.92))
 	for b in pbullets:
 		var p: Vector2 = b["pos"]
-		match b["type"]:
-			"bone":
-				var d: Vector2 = b["vel"].normalized() * 12.0
-				n.draw_line(p - d, p + d, Color(0.95, 0.9, 0.75), 5.0)
-			"frost":
-				n.draw_line(p - Vector2(34, 0), p + Vector2(10, 0), Color(0.4, 0.75, 1.0, 0.6), 9.0)
-				n.draw_line(p - Vector2(30, 0), p + Vector2(10, 0), Color(0.9, 0.98, 1.0), 3.5)
-			"flame":
-				var k: float = clampf(b["age"] / 0.6, 0.0, 1.0)
-				n.draw_circle(p, b["r"], Color(1.0, 0.6 - 0.5 * k, 0.1, 0.55 * (1.0 - k)))
-				n.draw_circle(p, b["r"] * 0.45, Color(1, 0.95, 0.6, 0.8 * (1.0 - k)))
-			"wisp":
-				n.draw_circle(p - b["vel"].normalized() * 10.0, b["r"] * 0.7, Color(0.4, 1.0, 0.85, 0.3))
-				n.draw_circle(p, b["r"], Color(0.4, 1.0, 0.85, 0.85))
-				n.draw_circle(p, b["r"] * 0.45, Color.WHITE)
+		var tx: Texture2D = tex.get("b_" + b["type"])
+		if tx == null: continue
+		var sc := 1.0
+		var col := Color.WHITE
+		if b["type"] == "flame":
+			var k: float = clampf(b["age"] / 0.6, 0.0, 1.0)
+			sc = b["r"] / 14.0
+			col = Color(1, 1, 1, 1.0 - k)
+		n.draw_set_transform(p, b["vel"].angle(), Vector2(sc, sc))
+		n.draw_texture(tx, -tx.get_size() * 0.5, col)
+	n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for bo in bolts:
 		var pts := PackedVector2Array()
 		var a2: Vector2 = bo["a"]
@@ -853,13 +945,25 @@ func _draw_bullets() -> void:
 			if i > 0 and i < 8:
 				q += (b3 - a2).orthogonal().normalized() * randf_range(-16, 16)
 			pts.append(q)
-		n.draw_polyline(pts, Color(0.7, 0.65, 1.0, 0.6), 8.0)
-		n.draw_polyline(pts, Color.WHITE, 2.5)
+		n.draw_polyline(pts, Color(0.05, 0.0, 0.05, 0.7), 10.0)
+		n.draw_polyline(pts, Color(0.65, 0.45, 1.0, 0.75), 6.0)
+		n.draw_polyline(pts, Color.WHITE, 2.0)
 	for k in pickups:
-		var c := Color(1, 0.8, 0.2) if k["kind"] == "P" else Color(0.3, 1, 0.4)
-		n.draw_circle(k["pos"], 16 + sin(t * 8.0) * 2.0, Color(c, 0.35))
-		n.draw_circle(k["pos"], 11, c)
-		n.draw_string(U.body_font(), k["pos"] + Vector2(-6, 6), k["kind"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.BLACK)
+		var pos: Vector2 = k["pos"] + Vector2(0, sin(t * 4.0 + k["pos"].x * 0.01) * 4.0)
+		var pulse := 1.0 + 0.08 * sin(t * 8.0)
+		if k["kind"] == "H":
+			n.draw_circle(pos, 22 * pulse, Color(0.6, 0.0, 0.05, 0.35))
+			n.draw_circle(pos, 16, Color(0.08, 0.02, 0.03))
+			n.draw_arc(pos, 16, 0, TAU, 24, Color(0.9, 0.85, 0.75), 2.0)
+			n.draw_rect(Rect2(pos - Vector2(9, 3), Vector2(18, 6)), Color(0.9, 0.08, 0.1))
+			n.draw_rect(Rect2(pos - Vector2(3, 9), Vector2(6, 18)), Color(0.9, 0.08, 0.1))
+			continue
+		var id: String = "helper" if k["kind"] == "D" else String(Data.WEAPONS[k["w"]]["id"])
+		var glow: Color = Color(0.4, 0.6, 1.0) if k["kind"] == "D" else Data.WEAPONS[k["w"]]["color"]
+		n.draw_circle(pos, 38 * pulse, Color(glow, 0.18))
+		n.draw_arc(pos, 34 * pulse, 0, TAU, 32, Color(glow, 0.7), 2.5)
+		var it: Texture2D = tex["i_" + id]
+		n.draw_texture_rect(it, Rect2(pos - Vector2(30, 30), Vector2(60, 60)), false)
 	if not player.is_empty() and state != "dead" and state != "done":
 		var pp: Vector2 = player["pos"]
 		if power_on[0] > 0.0:   # Aegis bubble
@@ -891,8 +995,8 @@ func _build_hud() -> void:
 	hp_bar.max_value = 100
 	hp_bar.position = Vector2(20, 18)
 	hp_bar.size = Vector2(260, 20)
-	hp_bar.add_theme_stylebox_override("background", U.stylebox(Color(0.1, 0.05, 0.06, 0.8), Color(0.5, 0.4, 0.3), 4, 2))
-	hp_bar.add_theme_stylebox_override("fill", U.stylebox(Color(0.75, 0.05, 0.1), Color(0, 0, 0, 0), 4, 0))
+	hp_bar.add_theme_stylebox_override("background", U.stylebox(Color(0.03, 0.02, 0.02, 0.85), Color(0.8, 0.74, 0.62), 2, 2))
+	hp_bar.add_theme_stylebox_override("fill", U.stylebox(Color(0.72, 0.03, 0.06), Color(0.25, 0.0, 0.02), 2, 1))
 	root.add_child(hp_bar)
 	score_label = U.label("", 22, Color(0.95, 0.85, 0.6), true)
 	score_label.position = Vector2(20, 42)
@@ -920,15 +1024,47 @@ func _build_hud() -> void:
 	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	banner.modulate.a = 0.0
 	root.add_child(banner)
-	# bottom-left: weapon switch button
-	weapon_button = U.button("", 22, 230)
-	_place(weapon_button, Control.PRESET_BOTTOM_LEFT, Rect2(20, -84, 250, 60))
-	weapon_button.focus_mode = Control.FOCUS_NONE
-	weapon_button.pressed.connect(cycle_weapon.bind(1))
-	root.add_child(weapon_button)
-	weapon_label = U.label("", 14, Color(0.8, 0.75, 0.7))
-	_place(weapon_label, Control.PRESET_BOTTOM_LEFT, Rect2(22, -110, 300, 22))
-	root.add_child(weapon_label)
+	# bottom-left: current weapon (30 s timer) + helper dragon timer
+	var wp := Panel.new()
+	wp.add_theme_stylebox_override("panel", U.panel_style())
+	_place(wp, Control.PRESET_BOTTOM_LEFT, Rect2(16, -96, 300, 80))
+	wp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(wp)
+	weapon_icon = TextureRect.new()
+	weapon_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	weapon_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	weapon_icon.position = Vector2(10, 10); weapon_icon.size = Vector2(60, 60)
+	wp.add_child(weapon_icon)
+	weapon_name = U.label("", 24, Color(0.95, 0.9, 0.82), true)
+	weapon_name.position = Vector2(80, 6); weapon_name.size = Vector2(210, 30)
+	wp.add_child(weapon_name)
+	weapon_bar = U.timer_bar(Color(0.85, 0.1, 0.12))
+	weapon_bar.max_value = ITEM_TIME
+	weapon_bar.position = Vector2(80, 44); weapon_bar.size = Vector2(150, 14)
+	wp.add_child(weapon_bar)
+	weapon_secs = U.label("", 18, Color(0.95, 0.9, 0.82))
+	weapon_secs.position = Vector2(238, 36); weapon_secs.size = Vector2(60, 26)
+	wp.add_child(weapon_secs)
+	helper_panel = Panel.new()
+	helper_panel.add_theme_stylebox_override("panel", U.panel_style())
+	_place(helper_panel, Control.PRESET_BOTTOM_LEFT, Rect2(326, -96, 200, 80))
+	helper_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(helper_panel)
+	var hi := TextureRect.new()
+	hi.texture = load("res://game/items/item_helper.png")
+	hi.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hi.position = Vector2(8, 10); hi.size = Vector2(60, 60)
+	helper_panel.add_child(hi)
+	var hn := U.label("Sliver", 22, Color(0.7, 0.8, 1.0), true)
+	hn.position = Vector2(76, 6)
+	helper_panel.add_child(hn)
+	helper_bar = U.timer_bar(Color(0.3, 0.5, 1.0))
+	helper_bar.max_value = ITEM_TIME
+	helper_bar.position = Vector2(76, 44); helper_bar.size = Vector2(70, 14)
+	helper_panel.add_child(helper_bar)
+	helper_secs = U.label("", 18, Color(0.85, 0.9, 1.0))
+	helper_secs.position = Vector2(150, 36); helper_secs.size = Vector2(48, 26)
+	helper_panel.add_child(helper_secs)
 	# bottom-right: 4 power buttons (touch / mouse) — keys Z X C V
 	for i in 4:
 		var P: Dictionary = Data.POWERS[i]
@@ -937,12 +1073,21 @@ func _build_hud() -> void:
 		b.custom_minimum_size = Vector2(92, 92)
 		_place(b, Control.PRESET_BOTTOM_RIGHT, Rect2(-(4 - i) * 102 - 10, -112, 92, 92))
 		b.add_theme_font_override("font", U.title_font())
-		b.add_theme_font_size_override("font_size", 17)
+		b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_color_override("font_color", Color(0.95, 0.9, 0.82))
+		b.add_theme_color_override("font_disabled_color", Color(1, 1, 1))
+		b.add_theme_color_override("font_outline_color", Color.BLACK)
+		b.add_theme_constant_override("outline_size", 6)
+		b.icon = load("res://game/ui/icons/pw_%s.png" % P["id"])
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.add_theme_constant_override("icon_max_width", 52)
 		var c: Color = P["color"]
-		b.add_theme_stylebox_override("normal", U.stylebox(Color(c.r * 0.3, c.g * 0.3, c.b * 0.3, 0.75), c, 46, 3))
-		b.add_theme_stylebox_override("hover", U.stylebox(Color(c.r * 0.45, c.g * 0.45, c.b * 0.45, 0.9), c.lightened(0.3), 46, 3))
-		b.add_theme_stylebox_override("pressed", U.stylebox(c, Color.WHITE, 46, 3))
-		b.add_theme_stylebox_override("disabled", U.stylebox(Color(0.08, 0.08, 0.1, 0.7), Color(0.3, 0.3, 0.3), 46, 3))
+		b.add_theme_stylebox_override("normal", U.stylebox(Color(0.04, 0.02, 0.03, 0.85), Color(0.75, 0.68, 0.58), 46, 3))
+		b.add_theme_stylebox_override("hover", U.stylebox(Color(0.12, 0.02, 0.04, 0.9), c, 46, 3))
+		b.add_theme_stylebox_override("pressed", U.stylebox(Color(0.5, 0.02, 0.06, 1), Color.WHITE, 46, 3))
+		b.add_theme_stylebox_override("disabled", U.stylebox(Color(0.02, 0.02, 0.02, 0.85), Color(0.3, 0.06, 0.08), 46, 3))
 		b.pressed.connect(use_power.bind(i))
 		root.add_child(b)
 		power_buttons.append(b)
@@ -952,8 +1097,15 @@ func _build_hud() -> void:
 	pause.focus_mode = Control.FOCUS_NONE
 	pause.pressed.connect(func(): pause_requested.emit())
 	root.add_child(pause)
-	hint_label = U.label("Move: WASD/Arrows · mouse · drag   Weapon: Q/E · right-click   Powers: Z X C V", 13, Color(0.75, 0.7, 0.65, 0.8))
-	_place(hint_label, Control.PRESET_CENTER_BOTTOM, Rect2(-330, -26, 660, 20))
+	mute_button = U.button("", 18, 150)
+	_place(mute_button, Control.PRESET_TOP_RIGHT, Rect2(-236, 14, 150, 44))
+	mute_button.focus_mode = Control.FOCUS_NONE
+	mute_button.pressed.connect(func():
+		var m := get_node_or_null("/root/Music")
+		if m: m.cycle_volume())
+	root.add_child(mute_button)
+	hint_label = U.label("Move: WASD / arrows / mouse / drag  ·  Powers: Z X C V  ·  Grab items: weapons & Sliver last 30 s  ·  Music: M", 14, Color(0.75, 0.7, 0.65, 0.8))
+	_place(hint_label, Control.PRESET_CENTER_TOP, Rect2(-330, 66, 660, 20))
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(hint_label)
 
@@ -964,14 +1116,28 @@ func _update_hud() -> void:
 	score_label.text = "SCORE  %d" % score
 	level_label.text = "Level %d/10 · %s" % [level + 1, Data.LEVELS[level]["name"]]
 	var w: Dictionary = Data.WEAPONS[player["weapon"]]
-	weapon_button.text = "%s  Lv%d" % [w["name"], player["wlv"]]
-	weapon_button.add_theme_color_override("font_color", w["color"])
-	weapon_label.text = "%s · %d/5 weapons unlocked" % [w["th"], weapons_unlocked]
+	var powered: bool = player["weapon"] > 0 and weapon_time > 0.0
+	weapon_name.text = ("%s  Lv%d" % [w["name"], player["wlv"]]) if powered else "Iron Bolt"
+	weapon_name.add_theme_color_override("font_color", w["color"] if powered else Color(0.85, 0.8, 0.75))
+	weapon_icon.texture = tex["i_" + String(w["id"])] if powered else tex["b_basic"]
+	weapon_bar.visible = powered
+	weapon_bar.value = weapon_time
+	var low := fmod(t, 0.4) < 0.2
+	weapon_secs.text = ("%ds" % ceili(weapon_time)) if powered else "basic"
+	weapon_secs.add_theme_color_override("font_color", Color(1, 0.2, 0.2) if (powered and weapon_time < 5.0 and low) else Color(0.95, 0.9, 0.82))
+	var hon := helper_time > 0.0
+	helper_panel.modulate = Color(1, 1, 1, 1.0 if hon else 0.4)
+	helper_bar.visible = hon
+	helper_bar.value = helper_time
+	helper_secs.text = ("%ds" % ceili(helper_time)) if hon else "—"
+	helper_secs.add_theme_color_override("font_color", Color(1, 0.2, 0.2) if (hon and helper_time < 5.0 and low) else Color(0.85, 0.9, 1.0))
+	var m := get_node_or_null("/root/Music")
+	mute_button.text = m.label() if m else "Music"
 	for i in 4:
 		var P: Dictionary = Data.POWERS[i]
 		var b: Button = power_buttons[i]
 		b.disabled = power_cd[i] > 0.0
-		b.text = ("%d" % ceili(power_cd[i])) if power_cd[i] > 0.0 else "%s %s" % [P["name"], P["key"]]
+		b.text = ("%d" % ceili(power_cd[i])) if power_cd[i] > 0.0 else P["key"]
 	if state == "boss" and not boss.is_empty():
 		boss_bar.max_value = boss["max"]
 		boss_bar.value = boss["hp"]

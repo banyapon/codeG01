@@ -36,9 +36,26 @@ func _run() -> void:
 		steps += 1
 		if steps % 600 == 0:
 			await process_frame       # let queued frees / tweens run
-	print("AUTOPLAY RESULT: level 1 won=%s score=%d sim_time=%.1fs bullets_max_ok" % [res["won"], g.score, steps * DT])
-	ok = ok and res["won"]
+	print("AUTOPLAY RESULT: level 1 won=%s score=%d sim_time=%.1fs items: weapon=%d helper=%d heal=%d reverted=%d helper_shots=%d" % [res["won"], g.score, steps * DT, g.stats["weapon_items"], g.stats["helper_items"], g.stats["heal_items"], g.stats["reverted"], g.stats["helper_shots"]])
+	ok = ok and res["won"] and g.stats["weapon_items"] >= 1 and g.stats["helper_items"] >= 1 and g.stats["helper_shots"] > 0
 	g.queue_free()
+	await process_frame
+	# --- 1b. item timers: weapon + helper last 30 s, then revert to the basic shot
+	var it := _make(0)
+	it.bot = false
+	it.drops_enabled = false
+	for i in 10: it.simulate(DT)
+	var basic_start: bool = it.player["weapon"] == 0 and it.helper_time == 0.0
+	it._take_item({"kind": "W", "w": 2, "pos": Vector2.ZERO})
+	it._take_item({"kind": "D", "w": 0, "pos": Vector2.ZERO})
+	var on: bool = it.player["weapon"] == 2 and it.helper_time > 29.0 and it.helper_sprite.visible == false
+	for i in 60 * 10: it.simulate(DT)
+	var mid: bool = it.player["weapon"] == 2 and it.helper_sprite.visible
+	for i in 60 * 21: it.simulate(DT)
+	var after: bool = it.player["weapon"] == 0 and it.helper_time == 0.0 and not it.helper_sprite.visible
+	print("AUTOPLAY RESULT: item timers basic_start=%s picked=%s active_at_10s=%s reverted_at_31s=%s (weapon=%d helper_t=%.1f)" % [basic_start, on, mid, after, it.player["weapon"], it.helper_time])
+	ok = ok and basic_start and mid and after
+	it.queue_free()
 	await process_frame
 	# --- 2. every other boss: patterns + phases
 	for lv in range(1, 10):

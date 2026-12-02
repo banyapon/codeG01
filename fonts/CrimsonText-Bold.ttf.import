@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bt2fhk4dtanv0"
-path="res://.godot/imported/Sarabun-Regular.ttf-1db17e3a8168d8af63b4772dcccdc88d.fontdata"
+uid="uid://bqlqfetkrwtug"
+path="res://.godot/imported/CrimsonText-Bold.ttf-945ed471d1b5b4d30468b3b8f5814a28.fontdata"
 
 [deps]
 
-source_file="res://fonts/Sarabun-Regular.ttf"
-dest_files=["res://.godot/imported/Sarabun-Regular.ttf-1db17e3a8168d8af63b4772dcccdc88d.fontdata"]
+source_file="res://fonts/CrimsonText-Bold.ttf"
+dest_files=["res://.godot/imported/CrimsonText-Bold.ttf-945ed471d1b5b4d30468b3b8f5814a28.fontdata"]
 
 [params]
 

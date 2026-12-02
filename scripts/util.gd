@@ -27,11 +27,11 @@ static func strip_frames(path: String, n := 8, fps := 12.0, loop := true) -> Spr
 
 static func body_font() -> FontFile:
 	if _font_body == null:
-		_font_body = load("res://fonts/Sarabun-Bold.ttf")
+		_font_body = load("res://fonts/CrimsonText-Bold.ttf")
 	return _font_body
 
 
-## Gothic title font (Pirata One) with Thai fallback (Sarabun).
+## Gothic title font (Pirata One) with Crimson Text fallback.
 static func title_font() -> FontFile:
 	if _font_title == null:
 		_font_title = load("res://fonts/PirataOne-Regular.ttf")
@@ -71,11 +71,40 @@ static func button(text: String, size := 30, min_w := 320.0) -> Button:
 	b.add_theme_color_override("font_color", Color(0.91, 0.86, 0.75))
 	b.add_theme_color_override("font_hover_color", Color(1, 0.85, 0.5))
 	b.add_theme_color_override("font_disabled_color", Color(0.45, 0.4, 0.4))
-	b.add_theme_stylebox_override("normal", stylebox(Color(0.25, 0.03, 0.06, 0.85), Color(0.6, 0.45, 0.2)))
-	b.add_theme_stylebox_override("hover", stylebox(Color(0.4, 0.04, 0.08, 0.95), Color(0.95, 0.75, 0.35)))
-	b.add_theme_stylebox_override("pressed", stylebox(Color(0.55, 0.05, 0.1, 1), Color(1, 0.9, 0.5)))
-	b.add_theme_stylebox_override("disabled", stylebox(Color(0.1, 0.08, 0.1, 0.8), Color(0.3, 0.25, 0.25)))
+	# ink & blood: black plates, bone-white rim, blood-red when hovered / pressed
+	b.add_theme_stylebox_override("normal", plate(Color(0.03, 0.02, 0.02, 0.88), Color(0.78, 0.72, 0.62)))
+	b.add_theme_stylebox_override("hover", plate(Color(0.32, 0.01, 0.03, 0.95), Color(1, 0.95, 0.88)))
+	b.add_theme_stylebox_override("pressed", plate(Color(0.6, 0.02, 0.05, 1), Color.WHITE))
+	b.add_theme_stylebox_override("disabled", plate(Color(0.05, 0.04, 0.04, 0.75), Color(0.3, 0.1, 0.1)))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return b
+
+
+## Hard-edged menu plate: square corners, thick bottom edge like an inked panel.
+static func plate(bg: Color, border: Color) -> StyleBoxFlat:
+	var s := stylebox(bg, border, 1, 2)
+	s.border_width_bottom = 4
+	s.border_width_left = 4
+	s.shadow_color = Color(0, 0, 0, 0.6)
+	s.shadow_size = 4
+	s.shadow_offset = Vector2(3, 3)
+	return s
+
+
+## HUD panel (weapon / helper slots).
+static func panel_style() -> StyleBoxFlat:
+	var s := plate(Color(0.02, 0.01, 0.01, 0.78), Color(0.72, 0.66, 0.56))
+	s.set_content_margin_all(4)
+	return s
+
+
+## Countdown bar for the 30 s item timers.
+static func timer_bar(fill: Color) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.add_theme_stylebox_override("background", stylebox(Color(0.08, 0.06, 0.06, 0.9), Color(0.5, 0.45, 0.4), 1, 1))
+	b.add_theme_stylebox_override("fill", stylebox(fill, Color(0, 0, 0, 0), 1, 0))
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return b
 
 

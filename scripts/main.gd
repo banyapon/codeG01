@@ -13,6 +13,7 @@ const Cutscene = preload("res://scripts/cutscene.gd")
 var screen: Node          # current screen (title / cutscene / game / result)
 var pause_layer: CanvasLayer
 var current_level := 0
+var music_button: Button
 
 
 func _ready() -> void:
@@ -24,8 +25,12 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F:
-		toggle_fullscreen()
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_F:
+			toggle_fullscreen()
+		elif event.physical_keycode == KEY_M:
+			Music.cycle_volume()
+			if music_button: music_button.text = Music.label()
 
 
 func _clear() -> void:
@@ -85,7 +90,6 @@ func show_title() -> void:
 	sub.add_theme_constant_override("outline_size", 10)
 	box.add_child(sub)
 	box.add_child(U.label("Branded a traitor. Ten abominations. One name to reclaim.", 20))
-	box.add_child(U.label("ล้างมลทินกบฏ ด้วยคมหอกและปีกมังกร", 18, Color(0.85, 0.35, 0.35)))
 	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 14); box.add_child(gap)
 	if Save.has_progress():
 		var cont := U.button("Continue  ·  Level %d" % Save.unlocked, 30)
@@ -98,10 +102,22 @@ func show_title() -> void:
 	var sel := U.button("Level Select", 30)
 	sel.pressed.connect(show_level_select)
 	box.add_child(sel)
-	var fs := U.button("Fullscreen", 24)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	var fs := U.button("Fullscreen", 22, 150)
 	fs.pressed.connect(toggle_fullscreen)
-	box.add_child(fs)
-	var credit := U.label("Art: AI-generated · Fonts: Pirata One & Sarabun (OFL) · by Banyapon Poolsawas", 13, Color(0.7, 0.65, 0.6))
+	row.add_child(fs)
+	music_button = U.button(Music.label(), 22, 170)
+	music_button.pressed.connect(func():
+		Music.cycle_volume()
+		music_button.text = Music.label())
+	row.add_child(music_button)
+	var cr := U.button("Credits", 22, 130)
+	cr.pressed.connect(show_credits)
+	row.add_child(cr)
+	Music.play("title")
+	var credit := U.label("Art: AI-generated · Music: CC0, OpenGameArt.org · Fonts: Pirata One & Crimson Text (OFL) · by Banyapon Poolsawas", 15, Color(0.75, 0.7, 0.65))
 	credit.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	credit.offset_left = 20; credit.offset_top = -30; credit.offset_right = 900; credit.offset_bottom = -8
 	root.add_child(credit)
@@ -127,9 +143,50 @@ func _embers(parent: Control) -> void:
 	parent.add_child(p)
 
 
+# =============================================================== CREDITS
+const MUSIC_CREDITS := [
+	["Title / menu", "Dark Shrine Loop", "qubodup", "https://opengameart.org/content/dark-shrine-loop"],
+	["Cutscenes", "Evil Approach", "nene", "https://opengameart.org/content/evil-approach"],
+	["Levels 1, 3, 5, 7, 9", "Determined Pursuit (epic orchestra loop)", "Emma_MA", "https://opengameart.org/content/determined-pursuit-epic-orchestra-loop"],
+	["Levels 2, 4, 6, 8, 10", "Battle Theme A", "cynicmusic", "https://opengameart.org/content/battle-theme-a"],
+	["Boss fights", "Boss Battle #9 [Metal]", "nene", "https://opengameart.org/content/boss-battle-9-metal"],
+]
+
+func show_credits() -> void:
+	_clear()
+	music_button = null
+	var root := ColorRect.new()
+	root.color = Color(0.02, 0.01, 0.01)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen = root
+	add_child(root)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	center.add_child(v)
+	var head := U.label("Credits", 64, Color(0.93, 0.87, 0.74), true)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(head)
+	v.add_child(U.label("Music — all tracks CC0 (public domain) from OpenGameArt.org", 22, Color(0.85, 0.15, 0.15)))
+	for c in MUSIC_CREDITS:
+		v.add_child(U.label("%s:  \"%s\" by %s" % [c[0], c[1], c[2]], 20))
+		v.add_child(U.label("      " + c[3], 15, Color(0.65, 0.6, 0.55)))
+	v.add_child(U.label("Fonts: Pirata One & Crimson Text (SIL Open Font License 1.1)", 20))
+	v.add_child(U.label("Art: AI-generated from the author's prompts · Game: Banyapon Poolsawas (codeG01)", 20))
+	var back := U.button("Back", 24, 200)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(show_title)
+	v.add_child(back)
+	back.grab_focus.call_deferred()
+
+
 # =============================================================== LEVEL SELECT
 func show_level_select() -> void:
 	_clear()
+	music_button = null
+	Music.play("title")
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	screen = root
@@ -177,6 +234,7 @@ func start_level(i: int, with_cutscene := true) -> void:
 		play_cutscene(Data.CUTSCENES[key], start_level.bind(i, false))
 		return
 	_clear()
+	music_button = null
 	var g := Game.new()
 	g.setup(i)
 	g.level_finished.connect(_on_level_finished)
@@ -187,6 +245,8 @@ func start_level(i: int, with_cutscene := true) -> void:
 
 func play_cutscene(panels: Array, then: Callable) -> void:
 	_clear()
+	music_button = null
+	Music.play("cutscene")
 	var c := Cutscene.new()
 	c.setup(panels)
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -206,6 +266,8 @@ func _on_level_finished(won: bool, score: int) -> void:
 
 func _show_result(won: bool, score: int, ending := false) -> void:
 	_clear()
+	music_button = null
+	Music.play("title")
 	var root := ColorRect.new()
 	root.color = Color(0.04, 0.0, 0.02, 1)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -276,30 +338,55 @@ func _shots(dir: String) -> void:
 		await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(dir.path_join(name + ".png"))
 	await get_tree().create_timer(1.5).timeout
-	await snap.call("01_title")
-	play_cutscene(Data.CUTSCENES["before_0"], show_title)
-	await get_tree().create_timer(2.5).timeout
-	screen.advance()
-	await snap.call("02_cutscene")
-	play_cutscene(Data.CUTSCENES["before_6"], show_title)
-	await get_tree().create_timer(2.5).timeout
-	screen.advance()
-	await snap.call("03_cutscene_reveal")
-	for spec in [[2, 22.0, "04_gameplay"], [0, 18.0, "05_gameplay_l1"], [3, 0.0, "06_boss_saint"], [9, 0.0, "07_boss_final"], [5, 0.0, "08_boss_butcher"]]:
-		start_level(spec[0], false)
-		var g = screen
-		g.god = true
-		g.bot = true
-		g.manual = true
-		await get_tree().process_frame
-		if spec[1] == 0.0:
-			g.t = 999.0
-			for i in 60 * 9: g.simulate(1.0 / 60.0)
-			g.use_power(0)
-		else:
-			for i in int(60 * spec[1]): g.simulate(1.0 / 60.0)
-		g.simulate(1.0 / 60.0)
-		await snap.call(spec[2])
+	await snap.call("00_title")
+	var seen := {}
+	for key in ["before_0", "before_1", "before_3", "before_6", "before_9", "ending"]:
+		for pi in Data.CUTSCENES[key].size():
+			var id: String = Data.CUTSCENES[key][pi][0]
+			if seen.has(id): continue
+			seen[id] = true
+			play_cutscene([Data.CUTSCENES[key][pi]], show_title)
+			await get_tree().create_timer(1.2).timeout
+			screen.advance()
+			await snap.call("cs_" + id)
+	# gameplay with the basic shot only
+	start_level(0, false)
+	var g = screen
+	g.god = true; g.manual = true; g.bot = true
+	g.item_t = 999.0
+	await get_tree().process_frame
+	for i in 60 * 4: g.simulate(1.0 / 60.0)
+	await snap.call("10_gameplay_basic")
+	# powered weapon + helper: force pickups, then fight
+	start_level(2, false)
+	g = screen
+	g.god = true; g.manual = true; g.bot = true
+	g.item_t = 999.0
+	await get_tree().process_frame
+	g.drops_enabled = false
+	for i in 60 * 8: g.simulate(1.0 / 60.0)
+	g._take_item({"kind": "W", "w": 3, "pos": Vector2.ZERO})
+	g._take_item({"kind": "W", "w": 3, "pos": Vector2.ZERO})
+	g._take_item({"kind": "D", "w": 0, "pos": Vector2.ZERO})
+	for i in 60 * 3: g.simulate(1.0 / 60.0)
+	g.drops_enabled = true
+	g.item_count = 0
+	# show some items drifting in
+	g._drop_item(Vector2(g.vs.x - 260, 200)); g._drop_item(Vector2(g.vs.x - 180, 470))
+	g.pickups.append({"pos": Vector2(g.vs.x - 340, 330), "kind": "H", "w": 0, "age": 0.0})
+	g.simulate(1.0 / 60.0)
+	await snap.call("11_gameplay_powered_helper")
+	start_level(5, false)
+	g = screen
+	g.god = true; g.manual = true; g.bot = true
+	await get_tree().process_frame
+	g.t = 999.0
+	g._take_item({"kind": "W", "w": 2, "pos": Vector2.ZERO})
+	g._take_item({"kind": "D", "w": 0, "pos": Vector2.ZERO})
+	for i in 60 * 9: g.simulate(1.0 / 60.0)
+	await snap.call("12_boss")
 	show_level_select()
-	await snap.call("09_level_select")
+	await snap.call("13_level_select")
+	show_credits()
+	await snap.call("14_credits")
 	get_tree().quit()

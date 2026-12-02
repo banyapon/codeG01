@@ -16,6 +16,7 @@ config/icon="res://icon.png"
 [autoload]
 
 Save="*res://scripts/save.gd"
+Music="*res://scripts/music.gd"
 
 [display]
 
@@ -27,7 +28,7 @@ window/handheld/orientation=0
 
 [gui]
 
-theme/custom_font="res://fonts/Sarabun-Bold.ttf"
+theme/custom_font="res://fonts/CrimsonText-Bold.ttf"
 
 [input_devices]
 

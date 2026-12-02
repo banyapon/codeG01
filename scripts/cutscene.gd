@@ -1,6 +1,6 @@
 extends Control
 ## Comic-panel cutscene: full-screen ink illustration with a slow push-in,
-## letterbox bars and typewriter text (English + Thai). Click / tap / Space to advance.
+## letterbox bars and typewriter text (English). Click / tap / Space to advance.
 
 signal finished
 
@@ -10,7 +10,6 @@ var panels: Array = []
 var idx := -1
 var pic: TextureRect
 var en: Label
-var th: Label
 var typing: Tween
 var zoom: Tween
 
@@ -44,16 +43,12 @@ func _ready() -> void:
 		else:
 			bar.offset_top = -170
 		add_child(bar)
-	en = U.label("", 27, Color(0.95, 0.92, 0.85))
+	en = U.label("", 30, Color(0.96, 0.94, 0.9))
 	en.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	en.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	en.offset_left = 60; en.offset_right = -60; en.offset_top = -158; en.offset_bottom = -70
+	en.offset_left = 70; en.offset_right = -70; en.offset_top = -150; en.offset_bottom = -20
+	en.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(en)
-	th = U.label("", 20, Color(0.85, 0.3, 0.3))
-	th.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	th.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	th.offset_left = 60; th.offset_right = -60; th.offset_top = -66; th.offset_bottom = -12
-	add_child(th)
 	var skip := U.button("SKIP »", 20, 110)
 	skip.focus_mode = Control.FOCUS_NONE
 	skip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -86,20 +81,16 @@ func next() -> void:
 		zoom.tween_property(pic, "modulate:a", 1.0, 0.6)
 		zoom.tween_property(pic, "scale", Vector2(1.08, 1.08), 9.0)
 	en.text = p[1]
-	th.text = p[2]
 	en.visible_ratio = 0.0
-	th.visible_ratio = 0.0
 	if typing: typing.kill()
 	typing = create_tween()
 	typing.tween_property(en, "visible_ratio", 1.0, 0.025 * p[1].length())
-	typing.tween_property(th, "visible_ratio", 1.0, 0.6)
 
 
 func advance() -> void:
 	if typing and typing.is_running():
 		typing.kill()
 		en.visible_ratio = 1.0
-		th.visible_ratio = 1.0
 	else:
 		next()
 
