@@ -385,6 +385,20 @@ func _shots(dir: String) -> void:
 	g._take_item({"kind": "D", "w": 0, "pos": Vector2.ZERO})
 	for i in 60 * 9: g.simulate(1.0 / 60.0)
 	await snap.call("12_boss")
+	for lv in [4, 7, 9]:
+		start_level(lv, false)
+		g = screen
+		g.god = true; g.manual = true; g.bot = true
+		await get_tree().process_frame
+		for i in 60 * 12: g.simulate(1.0 / 60.0)
+		await snap.call("15_gameplay_level%02d" % (lv + 1))
+	start_level(9, false)
+	g = screen
+	g.god = true; g.manual = true; g.bot = true
+	await get_tree().process_frame
+	g.t = 999.0
+	for i in 60 * 9: g.simulate(1.0 / 60.0)
+	await snap.call("16_boss10")
 	show_level_select()
 	await snap.call("13_level_select")
 	show_credits()

@@ -5,7 +5,7 @@
 ![title](docs/01_title.jpg)
 
 > codeG01 was first a card-deck RPG prototype. That version is preserved at tag [`card-rpg-v1`](https://github.com/banyapon/codeG01/tree/card-rpg-v1).
-> This is the same game as [codeG02](https://github.com/banyapon/codeG02) (BONE WYRM) re-skinned with new, cleaner art and cutscenes.
+> This is the same game as [codeG02](https://github.com/banyapon/codeG02) (BONE WYRM) re-skinned: same raw, heavy-shadow in-game art as codeG02 (darker parallax, rim-lit rider), with new black/white/red ink cutscenes, item-based weapons and CC0 music.
 
 ## About
 
@@ -65,6 +65,7 @@ Separate looping CC0 tracks from OpenGameArt for title, cutscenes, levels (two a
 | `scripts/save.gd` | autoload save (user:// → IndexedDB on web) |
 | `tests/autoplay.gd` | headless CI test: autopilot clears level 1 (must collect weapon + helper items), checks the 30 s item timers, runs every boss |
 | `tools/build_assets.py` | asset pipeline: green-screen key, 8-frame sheets, blood FX, seamless layers |
+| `tools/build_raw_assets.py` | in-game art: reuses codeG02's raw-paint sprites/bosses/key art, darkens & hardens the parallax layers, rim-lights the rider |
 | `tools/build_ui_assets.py` | ink-grades cutscenes (black/white/red), cuts item & power icons, draws bullet sprites |
 | `game/` | game textures (imported lossy to keep the web build small) |
 | `art/raw/` | original AI-generated images |
